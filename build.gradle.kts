@@ -132,6 +132,20 @@ project(":desktop") {
     }
 }
 
+// Web target via gdx-teavm (M0 spike, side-project task 25) — AOT Kotlin/libGDX bytecode → JS.
+// Single-player surface only: depends on :core but NOT discord/server/jna.
+project(":teavm") {
+    apply(plugin = "kotlin")
+
+    dependencies {
+        "implementation"(project(":core"))
+        "implementation"(rootProject.libs.gdx)
+        "implementation"(rootProject.libs.coroutines.core)
+        // gdx-teavm web backend (WebApplication launcher + TeaBuilder tooling). On Maven Central.
+        "implementation"("com.github.xpenatan.gdx-teavm:backend-web:1.5.6")
+    }
+}
+
 // For server-side
 project(":server") {
     apply(plugin = "kotlin")
