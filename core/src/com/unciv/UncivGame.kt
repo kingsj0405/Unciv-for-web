@@ -117,16 +117,7 @@ open class UncivGame(val isConsoleMode: Boolean = false) : Game(), PlatformSpeci
         musicController = MusicController()  // early, but at this point does only copy volume from settings
         installAudioHooks()
 
-        onlineMultiplayer = Multiplayer()
-
-        Concurrency.run {
-            // Check if the server is available in case the feature set has changed
-            try {
-                onlineMultiplayer.multiplayerServer.checkServerStatus()
-            } catch (ex: Exception) {
-                debug("Couldn't connect to server: " + ex.message)
-            }
-        }
+        initMultiplayer()
 
         ImageGetter.resetAtlases()
         ImageGetter.reloadImages()  // This needs to come after the settings, since we may have default visual mods
@@ -168,6 +159,26 @@ open class UncivGame(val isConsoleMode: Boolean = false) : Game(), PlatformSpeci
                 }
 
                 isInitialized = true
+            }
+        }
+    }
+
+    /** Initializes online multiplayer ([onlineMultiplayer]) and kicks off a background server-status
+     *  check. Extracted from [create] and left `open` so platforms without networking can no-op it.
+     *
+     *  The TeaVM web build overrides this to do nothing: because [Multiplayer] is then never
+     *  instantiated anywhere in the web-reachable graph, TeaVM's rapid-type-analysis prunes the whole
+     *  multiplayer subsystem — including its ktor/CIO transitive deps (java.net, java.nio.channels,
+     *  java.security) that the AOT compiler cannot emit. */
+    protected open fun initMultiplayer() {
+        onlineMultiplayer = Multiplayer()
+
+        Concurrency.run {
+            // Check if the server is available in case the feature set has changed
+            try {
+                onlineMultiplayer.multiplayerServer.checkServerStatus()
+            } catch (ex: Exception) {
+                debug("Couldn't connect to server: " + ex.message)
             }
         }
     }
