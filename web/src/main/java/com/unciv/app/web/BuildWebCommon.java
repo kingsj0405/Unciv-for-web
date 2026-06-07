@@ -105,7 +105,15 @@ final class BuildWebCommon {
             "com.unciv.models.Spy",
             "com.unciv.models.ruleset.unique.TemporaryUnique",
             "com.unciv.models.metadata.GameParameters",
-            "com.unciv.logic.map.MapParameters");
+            "com.unciv.logic.map.MapParameters",
+            // web-port: GameSettings + nested types need TeaVM reflection metadata so libGDX Json can
+            // serialize/deserialize them; otherwise settings round-trip to "{}" and never persist.
+            "com.unciv.models.metadata.GameSettings",
+            "com.unciv.models.metadata.GameSettings$GameSettingsMultiplayer",
+            "com.unciv.models.metadata.GameSettings$GameSettingsAutoPlay",
+            "com.unciv.models.metadata.GameSettings$WindowState",
+            "com.unciv.ui.components.fonts.FontFamilyData",
+            "com.unciv.models.metadata.GameSetupInfo");
 
     private BuildWebCommon() {
     }
