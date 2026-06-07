@@ -1,8 +1,8 @@
 package com.unciv.app.web;
 
 import com.github.xpenatan.gdx.teavm.backends.shared.config.AssetFileHandle;
-import com.github.xpenatan.gdx.teavm.backends.web.config.TeaBuildConfiguration;
-import com.github.xpenatan.gdx.teavm.backends.web.config.TeaBuilder;
+import com.github.xpenatan.gdx.teavm.backends.shared.config.compiler.TeaCompiler;
+import com.github.xpenatan.gdx.teavm.backends.web.config.backend.WebBackend;
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.FileVisitor;
@@ -21,8 +21,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
-import org.teavm.tooling.TeaVMTargetType;
-import org.teavm.tooling.TeaVMTool;
 import org.teavm.vm.TeaVMOptimizationLevel;
 
 final class BuildWebCommon {
@@ -124,32 +122,35 @@ final class BuildWebCommon {
         ensureDirectory(outputPath);
         ensureDirectory(webResourcesPath);
 
-        TeaBuildConfiguration configuration = new TeaBuildConfiguration();
-        configuration.webappPath = outputPath.toString();
-        configuration.targetType = wasm ? TeaVMTargetType.WEBASSEMBLY_GC : TeaVMTargetType.JAVASCRIPT;
-        configuration.targetFileName = OUTPUT_NAME;
-        configuration.htmlTitle = "Unciv";
-        configuration.htmlWidth = 0;
-        configuration.htmlHeight = 0;
-        configuration.assetsPath.add(new AssetFileHandle(assetsPath.toString()));
-        if (Files.isDirectory(webTestAssetsPath)) {
-            configuration.assetsPath.add(new AssetFileHandle(webTestAssetsPath.toString()));
-        }
-        configuration.classesToPreserve.addAll(PRESERVED_CLASSES);
-        configuration.classesToPreserve.addAll(discoverSerializableClasses());
+        // web-port: migrated from orphan-snapshot TeaBuildConfiguration/TeaBuilder/TeaVMTool to the
+        // gdx-teavm 1.5.6 TeaCompiler/WebBackend API. classesToPreserve -> addReflectionClass.
+        WebBackend backend = new WebBackend();
+        backend.setWebAssembly(wasm);
+        backend.setHtmlTitle("Unciv");
+        backend.setHtmlWidth(0);
+        backend.setHtmlHeight(0);
 
-        TeaBuilder.config(configuration);
-
-        TeaVMTool tool = new TeaVMTool();
-        tool.setMainClass(WebLauncher.class.getName());
-        tool.setOptimizationLevel(TeaVMOptimizationLevel.SIMPLE);
-        tool.setObfuscated(false);
+        TeaCompiler compiler = new TeaCompiler(backend);
+        compiler.setMainClass(WebLauncher.class.getName());
+        compiler.setOutputName(OUTPUT_NAME);
+        compiler.setOptimizationLevel(TeaVMOptimizationLevel.SIMPLE);
+        compiler.setObfuscated(false);
         if (!wasm) {
-            tool.setDebugInformationGenerated(true);
-            tool.setSourceMapsFileGenerated(true);
+            compiler.setDebugInformationGenerated(true);
+            compiler.setSourceMapsFileGenerated(true);
+        }
+        compiler.addAssets(new AssetFileHandle(assetsPath.toString()));
+        if (Files.isDirectory(webTestAssetsPath)) {
+            compiler.addAssets(new AssetFileHandle(webTestAssetsPath.toString()));
+        }
+        for (String className : PRESERVED_CLASSES) {
+            compiler.addReflectionClass(className);
+        }
+        for (String className : discoverSerializableClasses()) {
+            compiler.addReflectionClass(className);
         }
 
-        TeaBuilder.build(tool);
+        compiler.build(outputPath.toFile());
         waitForWebappOutput(outputPath);
         flattenWebapp(webappPath, outputPath);
         promoteWebappToRoot(outputPath);

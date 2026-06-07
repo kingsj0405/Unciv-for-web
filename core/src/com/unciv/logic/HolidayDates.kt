@@ -7,6 +7,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.Month
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlin.random.Random
 
@@ -145,24 +146,46 @@ object HolidayDates {
             fun of(year: Int, month: Int, day: Int) = of(LocalDate.of(year, month, day))
             fun of(date: LocalDate, duration: Int) = DateRange(date, date.plusDays(duration - 1L))
             fun of(year: Int, month: Int, day: Int, duration: Int) = of(LocalDate.of(year, month, day), duration)
-            val never = DateRange(LocalDate.now(), LocalDate.now().plusDays(-1L))
+            // web-port: avoid LocalDate.now() (TeaVM lacks ZoneId.systemDefault() -> UnsupportedOperationException).
+            // A fixed range with start > end is empty, so `date in never` is always false — same semantics as before.
+            val never = DateRange(LocalDate.of(1970, 1, 2), LocalDate.of(1970, 1, 1))
         }
     }
 
     fun getHolidayByYear(holiday: Holidays, year: Int) = holiday.getByYear(year)
 
-    fun getHolidayByDate(date: LocalDate = LocalDate.now()): Holidays? {
+    fun getHolidayByDate(date: LocalDate? = null): Holidays? {
+        // web-port: default was LocalDate.now() (TeaVM-unsupported). Resolve safely; if today is unavailable,
+        // honor only the explicit -DeasterEgg override and otherwise report no holiday.
+        val resolved = date ?: todaySafe()
         return System.getProperty("easterEgg")?.let {
             Holidays.safeValueOf(it)
-        } ?: Holidays.entries.firstOrNull {
-            val range = it.getByYear(date.year)
-            date in range && Random.nextFloat() <= it.chance
+        } ?: resolved?.let { today ->
+            Holidays.entries.firstOrNull {
+                val range = it.getByYear(today.year)
+                today in range && Random.nextFloat() <= it.chance
+            }
         }
     }
 
     fun getMonth(): Month = System.getProperty("month")?.toIntOrNull()?.let {
             Month.of(it)
-        } ?: LocalDate.now().month
+        } ?: (todaySafe()?.month ?: Month.JANUARY)
+
+    /**
+     * web-port: [LocalDate.now] resolves `ZoneId.systemDefault()`, which TeaVM does not implement
+     * (throws UnsupportedOperationException). Use it on JVM/desktop where it works; on TeaVM fall back
+     * to deriving the date from epoch millis at a fixed UTC offset (no system-zone lookup). Null if even that fails.
+     */
+    private fun todaySafe(): LocalDate? = try {
+        LocalDate.now()
+    } catch (_: Throwable) {
+        try {
+            Instant.ofEpochMilli(System.currentTimeMillis()).atOffset(ZoneOffset.UTC).toLocalDate()
+        } catch (_: Throwable) {
+            null
+        }
+    }
 
     private fun LocalDate.closestWeekday(day: DayOfWeek): LocalDate {
         val delta = (7 + dayOfWeek.ordinal - day.ordinal) % 7

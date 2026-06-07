@@ -6,6 +6,12 @@ import com.unciv.UncivGame
 class WebGame : UncivGame() {
     override fun create() {
         super.create()
+        // web-port: MainMenuScreen's "setup easter eggs" step calls HolidayDates, which relies on
+        // java.time (ZoneId.systemDefault()/Instant.parse) — unsupported on TeaVM 0.14.0, throwing
+        // UnsupportedOperationException that aborts boot. Easter eggs are decorative seasonal art,
+        // irrelevant to the web/agentic-data purpose, so disable them. The MainMenuScreen() constructor
+        // runs in a deferred startup coroutine (UncivGame.create -> Concurrency.run), so this is in time.
+        settings.enableEasterEggs = false
         enforceWebInputDefaults()
         val startedJsTests = WebJsTestRunner.maybeStart()
         if (!startedJsTests) {

@@ -9,7 +9,10 @@ plugins {
 val gdxVersion: String by project
 val coroutinesVersion: String by project
 val ktorVersion: String by project
-val gdxTeaVMVersion = "-SNAPSHOT"
+// web-port: pinned to gdx-teavm 1.5.6 release (Maven Central). The original fork used
+// the unpinnable `-SNAPSHOT` orphan API (backend-teavm transitional snapshot, never released).
+// 1.5.6 renamed backend-teavm -> backend-web; builder API migrated in BuildWebCommon/WebLauncher.
+val gdxTeaVMVersion = "1.5.6"
 val generatedWebJsTestsDir = layout.buildDirectory.dir("generated/web-jstests/kotlin")
 
 sourceSets {
@@ -50,7 +53,7 @@ dependencies {
     implementation("com.badlogicgames.gdx:gdx:$gdxVersion")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutinesVersion")
     implementation("io.ktor:ktor-client-core:$ktorVersion")
-    implementation("com.github.xpenatan.gdx-teavm:backend-teavm:$gdxTeaVMVersion")
+    implementation("com.github.xpenatan.gdx-teavm:backend-web:$gdxTeaVMVersion")
     implementation("com.github.xpenatan.gdx-teavm:gdx-freetype-teavm:$gdxTeaVMVersion")
 }
 
